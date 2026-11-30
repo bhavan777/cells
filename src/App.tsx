@@ -216,12 +216,19 @@ function CanvasBoard({ level, onBackHome }: { level: Level; onBackHome: () => vo
         boardContext.fillStyle = visited ? "#202942" : "#171d31";
         boardContext.shadowColor = "#33406a55";
         boardContext.shadowBlur = 0.08;
-        boardContext.fillRect(col + 0.025, row + 0.025, cellSize - 0.05, cellSize - 0.05);
+        boardContext.fillRect(col, row, cellSize, cellSize);
         boardContext.shadowBlur = 0;
-        boardContext.strokeStyle = "rgba(83, 97, 135, 0.28)";
-        boardContext.lineWidth = 0.012;
-        boardContext.strokeRect(col + 0.025, row + 0.025, cellSize - 0.05, cellSize - 0.05);
       }
+      boardContext.beginPath();
+      for (let index = 1; index < level.size; index += 1) {
+        boardContext.moveTo(index, 0);
+        boardContext.lineTo(index, level.size);
+        boardContext.moveTo(0, index);
+        boardContext.lineTo(level.size, index);
+      }
+      boardContext.strokeStyle = "rgba(83, 97, 135, 0.24)";
+      boardContext.lineWidth = 0.012;
+      boardContext.stroke();
 
       // Layer 1: one continuous route tube.
       const routePoints = [...stateRef.current.points];
