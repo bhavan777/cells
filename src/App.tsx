@@ -35,6 +35,19 @@ const positionForPoint = (point: DrawPoint, size: number): Position => ({
   col: Math.max(0, Math.min(size - 1, Math.floor(point.x))),
 });
 
+const colorAt = (amount: number) => {
+  const scaled = Math.max(0, Math.min(amount, 1)) * (tubeColors.length - 1);
+  const index = Math.min(Math.floor(scaled), tubeColors.length - 2);
+  const mix = scaled - index;
+  const from = tubeColors[index].slice(1);
+  const to = tubeColors[index + 1].slice(1);
+  const channel = (offset: number) => Math.round(
+    Number.parseInt(from.slice(offset, offset + 2), 16) +
+    (Number.parseInt(to.slice(offset, offset + 2), 16) - Number.parseInt(from.slice(offset, offset + 2), 16)) * mix,
+  ).toString(16).padStart(2, "0");
+  return `#${channel(0)}${channel(2)}${channel(4)}`;
+};
+
 const alignedCursor = (point: DrawPoint, path: Position[]): DrawPoint | null => {
   if (path.length < 2) return null;
   const previous = path[path.length - 2];
@@ -58,20 +71,33 @@ const canDrawNext = (level: Level, path: Position[], next: Position) => {
 const isWinningPath = (level: Level, path: Position[]) =>
   isSolved(level, path);
 
-const drawOrthogonalRoute = (context: CanvasRenderingContext2D, points: DrawPoint[]) => {
-  if (!points.length) return;
-  context.beginPath();
-  context.moveTo(points[0].x, points[0].y);
+const drawGradientRoute = (context: CanvasRenderingContext2D, points: DrawPoint[]) => {
+  const lengths = points.slice(1).map((point, index) => {
+    const previous = points[index];
+    return Math.abs(point.x - previous.x) + Math.abs(point.y - previous.y);
+  });
+  const totalLength = lengths.reduce((total, length) => total + length, 0);
+  if (totalLength === 0) return;
+  let distanceBefore = 0;
+
   points.slice(1).forEach((point, index) => {
     const previous = points[index];
-    if (previous.x === point.x || previous.y === point.y) {
-      context.lineTo(point.x, point.y);
-    } else {
-      context.lineTo(point.x, previous.y);
-      context.lineTo(point.x, point.y);
+    const length = lengths[index];
+    const steps = Math.max(1, Math.ceil(length * 32));
+    for (let step = 0; step < steps; step += 1) {
+      const start = step / steps;
+      const end = (step + 1) / steps;
+      const startPoint = { x: previous.x + (point.x - previous.x) * start, y: previous.y + (point.y - previous.y) * start };
+      const endPoint = { x: previous.x + (point.x - previous.x) * end, y: previous.y + (point.y - previous.y) * end };
+      const midpoint = (distanceBefore + length * (start + end) / 2) / totalLength;
+      context.beginPath();
+      context.strokeStyle = colorAt(midpoint);
+      context.moveTo(startPoint.x, startPoint.y);
+      context.lineTo(endPoint.x, endPoint.y);
+      context.stroke();
     }
+    distanceBefore += length;
   });
-  context.stroke();
 };
 
 function CanvasBoard({ level, onBackHome }: { level: Level; onBackHome: () => void }) {
@@ -234,10 +260,6 @@ function CanvasBoard({ level, onBackHome }: { level: Level; onBackHome: () => vo
       const routePoints = [...stateRef.current.points];
       if (stateRef.current.drawing && stateRef.current.cursor) routePoints.push(stateRef.current.cursor);
       if (routePoints.length > 1) {
-        const first = routePoints[0];
-        const last = routePoints[routePoints.length - 1];
-        const gradient = linesContext.createLinearGradient(first.x, first.y, last.x, last.y);
-        tubeColors.forEach((color, index) => gradient.addColorStop(index / (tubeColors.length - 1), color));
         const winElapsed = stateRef.current.wonAt ? now - stateRef.current.wonAt : -1;
         const animationProgress = Math.max(0, Math.min(winElapsed / 3000, 1));
         const scaleProgress = animationProgress < 1 / 3
@@ -256,11 +278,10 @@ function CanvasBoard({ level, onBackHome }: { level: Level; onBackHome: () => vo
         linesContext.scale(scale, scale);
         linesContext.transform(1, 0, Math.tan((skewDegrees * Math.PI) / 180), 1, 0, 0);
         linesContext.translate(-center, -center);
-        linesContext.strokeStyle = gradient;
         linesContext.lineWidth = 0.38;
         linesContext.lineCap = "round";
         linesContext.lineJoin = "round";
-        drawOrthogonalRoute(linesContext, routePoints);
+        drawGradientRoute(linesContext, routePoints);
         linesContext.restore();
       }
 
