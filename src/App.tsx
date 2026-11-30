@@ -214,10 +214,13 @@ function CanvasBoard({ level, onBackHome }: { level: Level; onBackHome: () => vo
       for (let row = 0; row < level.size; row += 1) for (let col = 0; col < level.size; col += 1) {
         const visited = stateRef.current.path.some((cell) => cell.row === row && cell.col === col);
         boardContext.fillStyle = visited ? "#202942" : "#171d31";
-        boardContext.shadowColor = "#33406a88";
-        boardContext.shadowBlur = 5;
-        boardContext.fillRect(col + 0.08, row + 0.08, cellSize - 0.16, cellSize - 0.16);
+        boardContext.shadowColor = "#33406a55";
+        boardContext.shadowBlur = 0.08;
+        boardContext.fillRect(col + 0.025, row + 0.025, cellSize - 0.05, cellSize - 0.05);
         boardContext.shadowBlur = 0;
+        boardContext.strokeStyle = "rgba(83, 97, 135, 0.28)";
+        boardContext.lineWidth = 0.012;
+        boardContext.strokeRect(col + 0.025, row + 0.025, cellSize - 0.05, cellSize - 0.05);
       }
 
       // Layer 1: one continuous route tube.
